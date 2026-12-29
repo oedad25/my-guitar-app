@@ -716,6 +716,7 @@ const ui = {
             } else {
                 // Stop metronome if running to avoid audio conflict/noise
                 if (this.isMetronomeRunning) this.toggleMetronome();
+                if (window.SongAnalyzerUI) SongAnalyzerUI.pausePlayback();
                 
                 tuner.start();
                 this.startTunerBtn.textContent = "Stop Tuner";
@@ -858,6 +859,27 @@ const ui = {
                 this.playSongChart();
             }
         });
+    },
+
+    loadAnalyzedChart(text, keyName, capo) {
+        const parsed = parseKeyName(keyName);
+        this.sourceKeyWasEdited = false;
+        this.songInput.value = text;
+        this.updateSongChartText(text, "Analyzed song");
+        if (parsed) {
+            this.sourceKey = parsed.root;
+            this.sourceKeyQuality = parsed.quality;
+            this.songKey = parsed.root;
+            this.songKeyQuality = parsed.quality;
+            this.sourceKeySelect.value = parsed.root;
+        }
+        this.selectedCapo = Math.max(0, Math.min(11, Number(capo) || 0));
+        this.renderKeyModeButtons();
+        this.renderSongKeyButtons();
+        this.renderCapoButtons();
+        this.renderSongChart("Analyzed song");
+        const chart = document.getElementById("song-chart");
+        if (chart) chart.scrollIntoView({ behavior: "smooth", block: "start" });
     },
 
     updateSongChartText(text, fileName = "") {
@@ -1109,6 +1131,7 @@ const ui = {
             this.startTunerBtn.classList.remove('active');
             this.isTunerRunning = false;
         }
+        if (window.SongAnalyzerUI) SongAnalyzerUI.pausePlayback();
 
         this.playChartBtn.textContent = "Stop Chart";
         this.playChartBtn.classList.add('active');
@@ -1226,3 +1249,4 @@ const tuner = new Tuner();
 const metronome = new Metronome();
 const chordPlayer = new ChordPlayer();
 ui.init();
+window.ui = ui;

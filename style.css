@@ -689,6 +689,243 @@ footer p {
     font-weight: 700;
 }
 
+/* Song Analyzer Styles */
+.analyzer-intro,
+.analyzer-file-meta,
+.analyzer-status,
+.analyzer-note,
+.analyzer-current-shape,
+.analyzer-sheet-title {
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    line-height: 1.5;
+}
+
+.analyzer-intro {
+    margin-bottom: 16px;
+}
+
+.analyzer-file-meta,
+.analyzer-status {
+    margin: 12px 0;
+}
+
+.analyzer-status.is-error {
+    color: var(--danger-color);
+}
+
+#analyzer-dropzone.dragover {
+    border-color: var(--accent-color);
+    background: rgba(130, 87, 229, 0.12);
+}
+
+#analyzer-analyze-btn {
+    margin-top: 4px;
+}
+
+#analyzer-analyze-btn:disabled,
+#analyzer-open-chart-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+    transform: none;
+}
+
+.analyzer-progress-wrap {
+    margin-top: 12px;
+    height: 8px;
+    border-radius: 999px;
+    background: #2a2a30;
+    overflow: hidden;
+}
+
+.analyzer-progress-bar {
+    width: 0;
+    height: 100%;
+    background: var(--accent-color);
+    transition: width 0.15s linear;
+}
+
+.analyzer-results {
+    margin-top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.analyzer-player audio,
+.analyzer-player video,
+.analyzer-audio,
+.analyzer-video {
+    width: 100%;
+    border-radius: 10px;
+    background: #17171b;
+}
+
+.analyzer-video {
+    max-height: 280px;
+}
+
+.analyzer-now {
+    text-align: center;
+}
+
+.analyzer-current-chord {
+    font-size: 3rem;
+    font-weight: 700;
+    line-height: 1;
+}
+
+.analyzer-timeline-wrap {
+    overflow: hidden;
+}
+
+.analyzer-timeline {
+    position: relative;
+    display: flex;
+    min-height: 64px;
+    overflow-x: auto;
+    border-radius: 10px;
+    background: #17171b;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.analyzer-segment {
+    flex: 0 0 auto;
+    min-width: 44px;
+    border: none;
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    color: #fff;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 8px 6px;
+    font-family: var(--font-family);
+    font-weight: 700;
+}
+
+.analyzer-segment small {
+    font-weight: 600;
+    opacity: 0.8;
+}
+
+.analyzer-segment.is-major {
+    background: rgba(245, 158, 11, 0.28);
+}
+
+.analyzer-segment.is-minor {
+    background: rgba(96, 165, 250, 0.28);
+}
+
+.analyzer-segment.is-silence {
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary);
+}
+
+.analyzer-segment.active {
+    outline: 2px solid #fff;
+    outline-offset: -2px;
+}
+
+.analyzer-playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #fff;
+    pointer-events: none;
+}
+
+.analyzer-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.analyzer-stat {
+    background: #17171b;
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.analyzer-stat span {
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.analyzer-shape-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+.analyzer-shape {
+    background: #17171b;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 10px;
+    color: inherit;
+    cursor: pointer;
+    padding: 8px;
+    min-width: 120px;
+}
+
+.analyzer-shape-sounding,
+.analyzer-shape-play {
+    display: block;
+    text-align: center;
+    font-weight: 700;
+}
+
+.analyzer-shape-play {
+    color: #7ee8a3;
+    font-size: 0.85rem;
+}
+
+.analyzer-mini-diagram {
+    display: flex;
+    justify-content: center;
+    margin-top: 6px;
+}
+
+.analyzer-mini-diagram svg {
+    width: 132px;
+    height: auto;
+}
+
+.analyzer-pattern {
+    padding: 14px;
+    border-radius: 10px;
+    background: #17171b;
+}
+
+.analyzer-pattern h3,
+.analyzer-sheet-title {
+    margin-bottom: 8px;
+    color: var(--text-primary);
+    font-size: 0.95rem;
+}
+
+.analyzer-pattern-notation {
+    margin: 10px 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: #c4b5fd;
+}
+
+#analyzer-open-chart-btn {
+    margin-top: 4px;
+}
+
 /* Responsive adjustments */
 @media (max-width: 400px) {
     #note-name {
@@ -711,5 +948,9 @@ footer p {
 
     .capo-btn {
         flex: 1 0 120px;
+    }
+
+    .analyzer-summary {
+        grid-template-columns: 1fr;
     }
 }

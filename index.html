@@ -3,16 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Acoustic Tuner, Metronome & Chords</title>
+    <title>Acoustic Tuner, Metronome, Chords & Song Analyzer</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=20260531">
+    <link rel="stylesheet" href="style.css?v=20261229">
 </head>
 <body>
     <div class="app-container">
         <header>
-            <h1>Tuner, Metronome & Chords</h1>
+            <h1>Tuner, Metronome, Chords & Songs</h1>
         </header>
 
         <main>
@@ -112,6 +112,56 @@
                 </div>
             </section>
 
+            <!-- Song Analyzer Section -->
+            <section id="song-analyzer" class="card">
+                <div class="card-header">
+                    <h2>Song Analyzer</h2>
+                </div>
+
+                <p class="analyzer-intro">Import a song or video and estimate the chords, key, tempo, capo shapes, and playing pattern. Analysis runs in your browser.</p>
+
+                <label class="file-upload-label" id="analyzer-dropzone" for="analyzer-file-input">
+                    <span class="file-upload-icon">♫</span>
+                    <span class="file-upload-text">Upload audio or video</span>
+                    <span class="file-upload-hint">MP3, WAV, OGG, FLAC, M4A, AAC, MP4, MOV, or WebM</span>
+                </label>
+                <input type="file" id="analyzer-file-input" accept="audio/*,video/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.mp4,.mov,.webm,.m4v" hidden>
+
+                <p class="analyzer-file-meta" id="analyzer-file-meta">No file selected. Audio up to 80 MB, video up to 200 MB, 5 seconds to 10 minutes.</p>
+                <button id="analyzer-analyze-btn" class="btn-primary" disabled>Analyze Song</button>
+                <div class="analyzer-progress-wrap" id="analyzer-progress-wrap" hidden>
+                    <div class="analyzer-progress-bar" id="analyzer-progress-bar"></div>
+                </div>
+                <p class="analyzer-status" id="analyzer-status">Uploaded files only. Nothing is sent to a server.</p>
+
+                <div class="analyzer-results" id="analyzer-results" hidden>
+                    <div class="analyzer-player" id="analyzer-player"></div>
+
+                    <div class="analyzer-now">
+                        <div class="analyzer-current-chord" id="analyzer-current-chord" aria-live="polite">--</div>
+                        <div class="analyzer-current-shape" id="analyzer-current-shape">Play along with the recording</div>
+                    </div>
+
+                    <div class="analyzer-timeline-wrap">
+                        <div class="analyzer-timeline" id="analyzer-timeline"></div>
+                    </div>
+
+                    <div class="analyzer-summary" id="analyzer-summary"></div>
+
+                    <div class="control-label">Capo / Play</div>
+                    <div class="capo-button-grid" id="analyzer-capo-buttons"></div>
+                    <div class="analyzer-shapes" id="analyzer-shapes"></div>
+
+                    <div class="analyzer-pattern" id="analyzer-pattern"></div>
+
+                    <h3 class="analyzer-sheet-title">Estimated chord timeline</h3>
+                    <div class="song-chord-summary" id="analyzer-chord-sheet"></div>
+
+                    <button id="analyzer-open-chart-btn" class="btn-primary">Open in Song Chart</button>
+                    <p class="analyzer-note">Chord names, key, tempo, capo, and pattern are estimates. The practice pattern is a suggestion based on those estimates, not a transcription of the original fingering.</p>
+                </div>
+            </section>
+
             <!-- Song Chart Section -->
             <section id="song-chart" class="card">
                 <div class="card-header">
@@ -177,6 +227,8 @@
             <p>Built with Web Audio API</p>
         </footer>
     </div>
-    <script src="app.js?v=20260531"></script>
+    <script src="app.js?v=20261229"></script>
+    <script src="song-analyzer.js?v=20261229"></script>
+    <script src="song-analyzer-ui.js?v=20261229"></script>
 </body>
 </html>

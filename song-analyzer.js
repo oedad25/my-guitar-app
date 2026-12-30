@@ -233,6 +233,244 @@
         return similarity + 0.35 * bassRoot + 0.18 * chromaRoot + 0.22 * third + 0.08 * fifth - 0.28 * wrongThird;
     }
 
+
+
+    function buildRegularBeatGrid(onset, hopSec, bpm, duration) {
+        const beat = 60 / Math.max(bpm, 1);
+        const period = Math.max(1, beat / hopSec);
+        let bestPhase = 0;
+        let bestScore = -Infinity;
+        const phaseSteps = Math.max(1, Math.round(period));
+        for (let phase = 0; phase < phaseSteps; phase++) {
+            let score = 0;
+            let count = 0;
+            for (let t = phase; t < onset.length; t += period) {
+                const index = Math.round(t);
+                if (index >= 0 && index < onset.length) {
+                    score += onset[index];
+                    count++;
+                }
+            }
+            score = count ? score / count : 0;
+            if (score > bestScore) {
+                bestScore = score;
+                bestPhase = phase;
+            }
+        }
+        const beats = [];
+        let start = bestPhase * hopSec;
+        if (start > beat * 0.5) start -= beat;
+        if (start < 0) start = 0;
+        for (let t = start; t < duration - 0.03; t += beat) beats.push(Math.max(0, t));
+        if (!beats.length) beats.push(0);
+        return beats;
+    }
+
+    function snapBeatsToOnsets(beatTimes, onsetTimes, maxShift) {
+        return beatTimes.map((beatTime) => {
+            let best = beatTime;
+            let bestDist = maxShift;
+            for (const onset of onsetTimes) {
+                const dist = Math.abs(onset - beatTime);
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    best = onset;
+                }
+            }
+            return best;
+        }).filter((time, index, list) => index === 0 || time - list[index - 1] > 0.12);
+    }
+
+    function estimateDownbeatPhase(beatTimes, bassOnsetTimes) {
+        let bestPhase = 0;
+        let bestScore = -Infinity;
+        for (let phase = 0; phase < 4; phase++) {
+            let score = 0;
+            for (let i = phase; i < beatTimes.length; i += 4) {
+                const beatTime = beatTimes[i];
+                if (bassOnsetTimes.some((bassTime) => Math.abs(bassTime - beatTime) < 0.09)) score += 1.4;
+                if (i === 0 || i === phase) score += 0.2;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                bestPhase = phase;
+            }
+        }
+        return bestPhase;
+    }
+
+
+    function aggregateBeatFrames(frames, beatTimes, duration) {
+        const beats = [];
+        for (let i = 0; i < beatTimes.length; i++) {
+            const startTime = beatTimes[i];
+            const endTime = i + 1 < beatTimes.length ? beatTimes[i + 1] : duration;
+            if (endTime - startTime < 0.08) continue;
+            const chroma = new Float64Array(12);
+            const bass = new Float64Array(12);
+            let rms = 0;
+            let count = 0;
+            for (const frame of frames) {
+                if (frame.time < startTime || frame.time >= endTime) continue;
+                for (let p = 0; p < 12; p++) {
+                    chroma[p] += frame.chroma[p];
+                    bass[p] += frame.bass[p];
+                }
+                rms += frame.rms;
+                count++;
+            }
+            if (!count) {
+                const nearest = frames.reduce((best, frame) => (
+                    Math.abs(frame.time - (startTime + endTime) / 2) < Math.abs(best.time - (startTime + endTime) / 2) ? frame : best
+                ), frames[0]);
+                beats.push({
+                    startTime,
+                    endTime,
+                    time: (startTime + endTime) / 2,
+                    rms: nearest.rms,
+                    chroma: Float64Array.from(nearest.chroma),
+                    bass: Float64Array.from(nearest.bass)
+                });
+                continue;
+            }
+            beats.push({
+                startTime,
+                endTime,
+                time: (startTime + endTime) / 2,
+                rms: rms / count,
+                chroma,
+                bass
+            });
+        }
+        return beats;
+    }
+
+    function diatonicChordSet(keyName) {
+        return diatonicChords(keyName);
+    }
+
+    function chordFunctionBonus(prevChord, nextChord, keyName) {
+        if (!prevChord || !nextChord || prevChord === "N" || nextChord === "N") return 0;
+        const minor = keyName.endsWith("m");
+        const root = NOTE_NAMES.indexOf(keyName.replace(/m$/, ""));
+        if (root < 0) return 0;
+        const degree = (chord) => {
+            const parsed = parseAnalyzerChord(chord);
+            if (!parsed) return -1;
+            return (parsed.root - root + 12) % 12;
+        };
+        const prev = degree(prevChord);
+        const next = degree(nextChord);
+        if (prev < 0 || next < 0) return 0;
+
+        const majorMoves = {
+            "0-5": 0.22, "0-7": 0.24, "0-9": 0.16, "0-2": 0.12,
+            "5-7": 0.18, "5-0": 0.16, "7-0": 0.28, "2-7": 0.22,
+            "9-5": 0.16, "9-2": 0.12, "9-7": 0.1, "4-9": 0.08
+        };
+        const minorMoves = {
+            "0-5": 0.2, "0-7": 0.24, "0-8": 0.16, "0-3": 0.14,
+            "5-7": 0.16, "7-0": 0.28, "8-3": 0.12, "8-7": 0.12,
+            "3-8": 0.1, "3-7": 0.12, "10-0": 0.14, "5-0": 0.14
+        };
+        const table = minor ? minorMoves : majorMoves;
+        return table[`${prev}-${next}`] || 0;
+    }
+
+    function keyAwareEmission(frame, keyName) {
+        const diatonic = diatonicChordSet(keyName);
+        const scores = TEMPLATES.map((template) => {
+            let score = scoreChord(frame.chroma, frame.bass, template);
+            if (diatonic.has(template.name)) score += 0.22;
+            else score -= 0.08;
+            const parsed = parseAnalyzerChord(template.name);
+            if (parsed) {
+                const majorThird = chromaShare(frame.chroma, (parsed.root + 4) % 12);
+                const minorThird = chromaShare(frame.chroma, (parsed.root + 3) % 12);
+                const thirdGap = Math.abs(majorThird - minorThird);
+                if (thirdGap < 0.07) {
+                    const alternate = parsed.quality === "m" ? NOTE_NAMES[parsed.root] : NOTE_NAMES[parsed.root] + "m";
+                    if (diatonic.has(template.name) && !diatonic.has(alternate)) score += 0.08;
+                    if (!diatonic.has(template.name) && diatonic.has(alternate)) score -= 0.1;
+                }
+            }
+            return score;
+        });
+        const max = Math.max(...scores);
+        const noChord = frame.rms < 0.008 || max < 0.7 ? 1.35 : 0.12;
+        return scores.concat([noChord]);
+    }
+
+    function keyAwareViterbi(emissions, keyName, downbeatPhase) {
+        const T = emissions.length;
+        const N = emissions[0].length;
+        const names = TEMPLATES.map((template) => template.name).concat(["N"]);
+        const dp = Array.from({ length: T }, () => new Float64Array(N).fill(-Infinity));
+        const bp = Array.from({ length: T }, () => new Int16Array(N));
+        for (let s = 0; s < N; s++) dp[0][s] = emissions[0][s];
+
+        for (let t = 1; t < T; t++) {
+            const onDownbeat = ((t - downbeatPhase) % 4 + 4) % 4 === 0;
+            for (let s = 0; s < N; s++) {
+                let best = -Infinity;
+                let arg = 0;
+                for (let p = 0; p < N; p++) {
+                    let transition = 0;
+                    if (p === s) transition = 0.22;
+                    else if (onDownbeat) transition = 0.12;
+                    else transition = -0.06;
+                    transition += chordFunctionBonus(names[p], names[s], keyName);
+                    const value = dp[t - 1][p] + transition;
+                    if (value > best) {
+                        best = value;
+                        arg = p;
+                    }
+                }
+                dp[t][s] = best + emissions[t][s];
+                bp[t][s] = arg;
+            }
+        }
+
+        const path = new Array(T);
+        let state = 0;
+        for (let i = 1; i < N; i++) if (dp[T - 1][i] > dp[T - 1][state]) state = i;
+        path[T - 1] = state;
+        for (let t = T - 1; t > 0; t--) {
+            state = bp[t][state];
+            path[t - 1] = state;
+        }
+        return path.map((index) => names[index]);
+    }
+
+    function smoothBeatLabels(labels, keyName) {
+        const diatonic = diatonicChords(keyName);
+        const out = labels.slice();
+        for (let i = 1; i < out.length - 1; i++) {
+            if (out[i] !== out[i - 1] && out[i + 1] === out[i - 1] && !diatonic.has(out[i])) {
+                out[i] = out[i - 1];
+            }
+        }
+        return out;
+    }
+
+    function segmentsFromBeatLabels(beatFrames, labels, duration) {
+        const segments = [];
+        if (!beatFrames.length) return segments;
+        let current = labels[0];
+        let startTime = 0;
+        for (let i = 1; i <= labels.length; i++) {
+            if (i === labels.length || labels[i] !== current) {
+                const endTime = i < labels.length ? beatFrames[i].startTime : duration;
+                segments.push({ chord: current, startTime, endTime });
+                if (i < labels.length) {
+                    current = labels[i];
+                    startTime = beatFrames[i].startTime;
+                }
+            }
+        }
+        return segments;
+    }
+
     function viterbi(emissions, stayBonus) {
         const T = emissions.length;
         const N = emissions[0].length;
@@ -587,12 +825,16 @@
             const detected = segment.chord;
             const alternate = parsed.quality === "m" ? NOTE_NAMES[parsed.root] : NOTE_NAMES[parsed.root] + "m";
             if (diatonic.has(detected) || !diatonic.has(alternate)) return segment;
-            if (NOTE_NAMES[parsed.root] === dominant) return segment;
+            if (NOTE_NAMES[parsed.root] === dominant && parsed.quality === "") return segment;
             const chroma = averageChroma(frames, segment.startTime, segment.endTime);
             const majorThird = chromaShare(chroma, (parsed.root + 4) % 12);
             const minorThird = chromaShare(chroma, (parsed.root + 3) % 12);
             if (Math.max(majorThird, minorThird) < 0.05) return segment;
-            if (Math.abs(majorThird - minorThird) > 0.08) return segment;
+            if (Math.max(majorThird, minorThird) < 0.05) return segment;
+            const diatonicThird = alternate.endsWith("m") ? minorThird : majorThird;
+            if (diatonicThird >= 0.035) return { ...segment, chord: alternate };
+            if (parsed.quality === "" && majorThird > minorThird + 0.2) return segment;
+            if (parsed.quality === "m" && minorThird > majorThird + 0.2) return segment;
             return { ...segment, chord: alternate };
         });
     }
@@ -899,8 +1141,15 @@
 
         if (!frames.length) throw new Error("Could not analyze this audio.");
 
-        report(0.68, "Smoothing chord changes");
+        report(0.66, "Estimating beats");
         await yieldToUi();
+        const fluxInfo = spectralFluxOnsets(audio, targetRate);
+        const onsetIdx = adaptivePeaks(fluxInfo.flux, fluxInfo.hop, targetRate, 0.11, 3.1);
+        const rawOnsetTimes = onsetIdx.map((index) => (index * fluxInfo.hop) / targetRate);
+        const onsetTimes = clusterOnsets(rawOnsetTimes, 0.08);
+        const bassOnsetTimes = adaptivePeaks(fluxInfo.bassFlux, fluxInfo.hop, targetRate, 0.16, 2.6)
+            .map((index) => (index * fluxInfo.hop) / targetRate);
+
         const smoothRadius = 2;
         const smoothed = frames.map((frame, idx) => {
             const chroma = new Float64Array(12);
@@ -914,50 +1163,96 @@
             return { ...frame, chroma, bass };
         });
 
-        const emissions = smoothed.map((frame) => {
+        const roughEmissions = smoothed.map((frame) => {
             const scores = TEMPLATES.map((template) => scoreChord(frame.chroma, frame.bass, template));
             const max = Math.max(...scores);
             const noChord = frame.rms < 0.008 || max < 0.7 ? 1.4 : 0.2;
             return scores.concat([noChord]);
         });
-        const path = viterbi(emissions, 1.55);
-        const labels = path.map((index) => (index === TEMPLATES.length ? "N" : TEMPLATES[index].name));
-
+        const roughPath = viterbi(roughEmissions, 1.55);
+        const roughLabels = roughPath.map((index) => (index === TEMPLATES.length ? "N" : TEMPLATES[index].name));
         const hopSec = hop / targetRate;
-        const rawSegments = [];
-        let current = labels[0];
-        let startTime = Math.max(0, frames[0].time - hopSec);
-        for (let i = 1; i <= labels.length; i++) {
-            if (i === labels.length || labels[i] !== current) {
-                const endTime = i < labels.length ? frames[i].time : duration;
-                rawSegments.push({ chord: current, startTime, endTime });
-                if (i < labels.length) {
-                    current = labels[i];
-                    startTime = frames[i].time;
+        const roughSegments = [];
+        let roughCurrent = roughLabels[0];
+        let roughStart = Math.max(0, frames[0].time - hopSec);
+        for (let i = 1; i <= roughLabels.length; i++) {
+            if (i === roughLabels.length || roughLabels[i] !== roughCurrent) {
+                roughSegments.push({
+                    chord: roughCurrent,
+                    startTime: roughStart,
+                    endTime: i < roughLabels.length ? frames[i].time : duration
+                });
+                if (i < roughLabels.length) {
+                    roughCurrent = roughLabels[i];
+                    roughStart = frames[i].time;
                 }
             }
         }
-
-        let chords = mergeSegments(rawSegments, 0.85);
-        chords = mergeSegments(correctThirds(chords, smoothed), 0.7);
-
-        const durations = {};
-        chords.forEach((segment) => {
+        const roughChords = mergeSegments(roughSegments, 0.7);
+        const roughDurations = {};
+        roughChords.forEach((segment) => {
             if (segment.chord === "N") return;
-            durations[segment.chord] = (durations[segment.chord] || 0) + (segment.endTime - segment.startTime);
+            roughDurations[segment.chord] = (roughDurations[segment.chord] || 0) + (segment.endTime - segment.startTime);
         });
-        const firstChord = (chords.find((segment) => segment.chord !== "N") || {}).chord || null;
-        const keyInfo = estimateKey(chromaSum, durations, firstChord);
-        const key = NOTE_NAMES[keyInfo.root] + keyInfo.quality;
-        chords = mergeSegments(preferDiatonicChords(chords, key, smoothed), 0.7);
+        const roughFirst = (roughChords.find((segment) => segment.chord !== "N") || {}).chord || null;
+        let keyInfo = estimateKey(chromaSum, roughDurations, roughFirst);
+        let key = NOTE_NAMES[keyInfo.root] + keyInfo.quality;
 
-        report(0.8, "Estimating tempo and pattern");
+        const tempo = estimateTempo(fluxInfo.flux, fluxInfo.hop, targetRate, onsetTimes, roughChords);
+        const beatTimes = snapBeatsToOnsets(
+            buildRegularBeatGrid(fluxInfo.flux, fluxInfo.hop / targetRate, tempo.bpm, duration),
+            onsetTimes,
+            0.07
+        );
+        const downbeatPhase = estimateDownbeatPhase(beatTimes, bassOnsetTimes);
+        const rawBeatFrames = aggregateBeatFrames(smoothed, beatTimes, duration);
+        const beatFrames = rawBeatFrames.map((frame, index) => {
+            const chroma = new Float64Array(12);
+            const bass = new Float64Array(12);
+            let rms = 0;
+            let count = 0;
+            for (let j = Math.max(0, index - 1); j <= Math.min(rawBeatFrames.length - 1, index + 1); j++) {
+                const weight = j === index ? 0.84 : 0.08;
+                for (let p = 0; p < 12; p++) {
+                    chroma[p] += rawBeatFrames[j].chroma[p] * weight;
+                    bass[p] += rawBeatFrames[j].bass[p] * weight;
+                }
+                rms += rawBeatFrames[j].rms * weight;
+                count += weight;
+            }
+            return { ...frame, chroma, bass, rms: rms / count };
+        });
+
+        report(0.78, "Choosing chords on the beat");
         await yieldToUi();
-        const fluxInfo = spectralFluxOnsets(audio, targetRate);
-        const onsetIdx = adaptivePeaks(fluxInfo.flux, fluxInfo.hop, targetRate, 0.11, 3.1);
-        const rawOnsetTimes = onsetIdx.map((index) => (index * fluxInfo.hop) / targetRate);
-        const onsetTimes = clusterOnsets(rawOnsetTimes, 0.08);
-        const tempo = estimateTempo(fluxInfo.flux, fluxInfo.hop, targetRate, onsetTimes, chords);
+
+        let chords;
+        if (beatFrames.length >= 4) {
+            const decodeOnce = (keyName) => {
+                const emissions = beatFrames.map((frame) => keyAwareEmission(frame, keyName));
+                const labels = smoothBeatLabels(keyAwareViterbi(emissions, keyName, downbeatPhase), keyName);
+                return mergeSegments(segmentsFromBeatLabels(beatFrames, labels, duration), 0.2);
+            };
+            chords = decodeOnce(key);
+            const durations = {};
+            chords.forEach((segment) => {
+                if (segment.chord === "N") return;
+                durations[segment.chord] = (durations[segment.chord] || 0) + (segment.endTime - segment.startTime);
+            });
+            const firstChord = (chords.find((segment) => segment.chord !== "N") || {}).chord || null;
+            keyInfo = estimateKey(chromaSum, durations, firstChord);
+            key = NOTE_NAMES[keyInfo.root] + keyInfo.quality;
+            chords = mergeSegments(decodeOnce(key), Math.min(1.2, 60 / Math.max(tempo.bpm, 1) * 1.15));
+            chords = mergeSegments(correctThirds(chords, smoothed), 0.2);
+            chords = mergeSegments(preferDiatonicChords(chords, key, smoothed), 0.2);
+        } else {
+            chords = mergeSegments(roughChords, 0.85);
+            chords = mergeSegments(correctThirds(chords, smoothed), 0.7);
+            chords = mergeSegments(preferDiatonicChords(chords, key, smoothed), 0.7);
+        }
+
+        report(0.88, "Estimating playing pattern");
+        await yieldToUi();
         const pattern = analyzePattern(audio, targetRate, tempo.bpm, onsetTimes);
         const uniqueChords = uniqueSoundingChords(chords);
         const capo = suggestCapo(key, uniqueChords);
@@ -970,6 +1265,8 @@
             keyQuality: keyInfo.quality,
             keyRoot: NOTE_NAMES[keyInfo.root],
             tempo,
+            beats: beatTimes,
+            downbeatPhase,
             chords,
             uniqueChords,
             capo,

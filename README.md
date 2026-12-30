@@ -34,7 +34,7 @@ Then open `http://YOUR_COMPUTER_IP:8000/index.html` on a phone or tablet connect
 
 1. Upload a common audio file (`MP3`, `WAV`, `OGG`, `FLAC`, `M4A`, `AAC`) or video file (`MP4`, `MOV`, `WebM`).
 2. Click **Analyze Song**. Decoding and analysis stay in the browser.
-3. Play the file to follow the estimated chord timeline. Chord changes are aligned to estimated beats, and likely chords in the detected key are preferred when the audio is ambiguous.
+3. Play the file to follow the estimated chord timeline. Chord changes are aligned to estimated beats. A chord can change every half bar, or on a single beat when the audio clearly supports it. Likely chords in the detected key are preferred when the audio is ambiguous.
 4. Adjust the capo if you want different shapes, then open the result in the Song Chart tool.
 
 Limits: audio files up to 80 MB, video files up to 200 MB, and 5 seconds to 10 minutes of audio. Unsupported or undecodable files show an error instead of a silent failure.

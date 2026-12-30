@@ -1230,8 +1230,29 @@
         if (beatFrames.length >= 4) {
             const decodeOnce = (keyName) => {
                 const emissions = beatFrames.map((frame) => keyAwareEmission(frame, keyName));
-                const labels = smoothBeatLabels(keyAwareViterbi(emissions, keyName, downbeatPhase), keyName);
-                return mergeSegments(segmentsFromBeatLabels(beatFrames, labels, duration), 0.2);
+                const labels = keyAwareViterbi(emissions, keyName, downbeatPhase);
+                // If a beat clearly supports a different chord, allow a one-beat change.
+                for (let i = 0; i < labels.length; i++) {
+                    let best = 0;
+                    for (let s = 1; s < emissions[i].length - 1; s++) {
+                        if (emissions[i][s] > emissions[i][best]) best = s;
+                    }
+                    const current = TEMPLATES.findIndex((template) => template.name === labels[i]);
+                    if (current >= 0 && emissions[i][best] > emissions[i][current] + 0.05) {
+                        labels[i] = TEMPLATES[best].name;
+                    }
+                }
+                for (let i = 1; i < labels.length - 1; i++) {
+                    if (labels[i] !== labels[i - 1] && labels[i + 1] === labels[i - 1]) {
+                        const mid = TEMPLATES.findIndex((template) => template.name === labels[i]);
+                        const side = TEMPLATES.findIndex((template) => template.name === labels[i - 1]);
+                        if (mid >= 0 && side >= 0 && emissions[i][mid] < emissions[i][side] + 0.12) {
+                            labels[i] = labels[i - 1];
+                        }
+                    }
+                }
+                const smoothedLabels = smoothBeatLabels(labels, keyName);
+                return mergeSegments(segmentsFromBeatLabels(beatFrames, smoothedLabels, duration), 0.2);
             };
             chords = decodeOnce(key);
             const durations = {};
@@ -1242,7 +1263,7 @@
             const firstChord = (chords.find((segment) => segment.chord !== "N") || {}).chord || null;
             keyInfo = estimateKey(chromaSum, durations, firstChord);
             key = NOTE_NAMES[keyInfo.root] + keyInfo.quality;
-            chords = mergeSegments(decodeOnce(key), Math.min(1.2, 60 / Math.max(tempo.bpm, 1) * 1.15));
+            chords = mergeSegments(decodeOnce(key), 0.5);
             chords = mergeSegments(correctThirds(chords, smoothed), 0.2);
             chords = mergeSegments(preferDiatonicChords(chords, key, smoothed), 0.2);
         } else {

@@ -35,6 +35,6 @@ All components share a single `AudioContext` instance managed at the module leve
 
 - Uploaded files only: no YouTube import and no tab-audio capture.
 - Audio limit 80 MB, video limit 200 MB, duration 5 seconds to 10 minutes.
-- Chord, key, tempo, and pattern results are estimates. Chord changes should stay beat-aligned. Suggested practice patterns must stay labeled as suggestions.
+- Chord, key, tempo, and pattern results are estimates. Chord changes should stay beat-aligned, and short but clearly supported chords such as a one-beat Cm or Ab should not be smoothed away. Suggested practice patterns must stay labeled as suggestions.
 - Keep non-diatonic chords possible when the audio clearly supports them. Do not add a trained neural model unless that is explicitly requested.
 - Keep the app deployable as a static GitHub Pages site with no backend and no API keys.

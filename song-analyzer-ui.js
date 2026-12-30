@@ -111,7 +111,7 @@
                 this.result = result;
                 this.selectedCapo = result.capo.best.capo;
                 this.renderResults();
-                this.setStatus("Analysis complete. Chord names, key, tempo, and pattern are estimates.", false);
+                this.setStatus("Analysis complete. Chords are aligned to estimated beats. Key, tempo, and pattern are estimates.", false);
             } catch (err) {
                 console.error(err);
                 const message = friendlyDecodeError(err, this.file);
